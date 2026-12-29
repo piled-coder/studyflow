@@ -2,6 +2,7 @@
 from __future__ import annotations
 import os
 import sqlite3
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
@@ -51,11 +52,17 @@ class StudyFlowDB:
         with self.connect() as db:
             db.executescript(SCHEMA)
 
+    @contextmanager
     def connect(self):
+        """Yield a configured connection and always close it after use."""
         db = sqlite3.connect(self.path)
         db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        return db
+        try:
+            db.execute("PRAGMA foreign_keys=ON")
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def valid_date(value: str | None, required: bool = False):
