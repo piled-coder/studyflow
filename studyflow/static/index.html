@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>StudyFlow — Your study space</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--text:#edf3fc;--muted:#9aabc2;--line:#293950;--accent:#9aa8ff;--green:#58d6a0;--red:#ff9ba6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:25px max(22px,calc((100% - 1120px)/2));border-bottom:1px solid var(--line);background:#101a2a}
+.brand{font-size:23px;font-weight:800;letter-spacing:-.8px}.brand span{color:var(--accent)}.tag,.muted,.stat small{color:var(--muted)}.tag{font-size:13px}
+main{max-width:1120px;margin:28px auto;padding:0 22px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px}.stat strong{display:block;font-size:27px;margin-top:5px}
+.layout{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.panel{margin-bottom:16px}.panel h2{font-size:16px;margin:0 0 14px}
+form{display:grid;gap:9px;margin-bottom:16px}input,select,button{font:inherit;border-radius:9px;padding:10px 12px;border:1px solid var(--line);background:#0d1727;color:var(--text);min-width:0}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}button{cursor:pointer;background:var(--accent);border-color:var(--accent);color:#101827;font-weight:700}
+button.danger{background:transparent;border-color:var(--line);color:var(--red);padding:5px 9px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.list{display:grid;gap:8px}.item{display:flex;align-items:center;gap:10px;padding:10px;background:#101b2b;border:1px solid var(--line);border-radius:10px}
+.item-main{flex:1;min-width:0}.item-title{font-weight:600;overflow-wrap:anywhere}.item-meta{font-size:12px;color:var(--muted)}
+.done .item-title{text-decoration:line-through;color:var(--muted)}.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.empty{color:var(--muted);font-size:13px;padding:8px 0}.pill{font-size:11px;padding:3px 7px;border-radius:99px;background:var(--panel2);color:var(--muted)}.pill.high{color:#ffb1a4}
+.exam-date{font-size:12px;color:var(--accent)}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#e8efff;color:#111a2b;padding:10px 16px;border-radius:10px;display:none;box-shadow:0 8px 30px #0008}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}main{margin-top:18px}.fields{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><div class="brand">Study<span>Flow</span></div><div class="tag">A calmer way to organise your learning · Your data stays on this device</div></header>
+<main>
+<section class="stats">
+<div class="stat"><small>Subjects</small><strong id="subjectCount">0</strong></div>
+<div class="stat"><small>Tasks to do</small><strong id="pendingCount">0</strong></div>
+<div class="stat"><small>Tasks completed</small><strong id="completedCount">0</strong></div>
+<div class="stat"><small>Total study time</small><strong id="studyTime">0m</strong></div>
+</section>
+<div class="layout"><div>
+<section class="panel"><h2>Tasks & assignments</h2>
+<form id="taskForm"><input name="title" placeholder="What do you need to do?" maxlength="160" required>
+<div class="fields"><select name="subject_id" id="taskSubject"><option value="">No subject</option></select><input name="due_date" type="date" aria-label="Due date"></div>
+<div class="fields"><select name="priority"><option value="normal">Normal priority</option><option value="high">High priority</option><option value="low">Low priority</option></select><button>Add task</button></div></form><div class="list" id="tasks"></div>
+</section>
+<section class="panel"><h2>Upcoming exams</h2>
+<form id="examForm"><input name="title" placeholder="Exam name" maxlength="160" required>
+<div class="fields"><select name="subject_id" id="examSubject"><option value="">No subject</option></select><input name="exam_date" type="date" required aria-label="Exam date"></div><button>Add exam</button></form><div class="list" id="exams"></div>
+</section></div>
+<div>
+<section class="panel"><h2>Your subjects</h2>
+<form id="subjectForm"><div class="fields"><input name="name" placeholder="e.g. Mathematics" maxlength="80" required><input name="color" type="color" value="#9aa8ff" aria-label="Subject colour"></div><button>Add subject</button></form><div class="list" id="subjects"></div>
+</section>
+<section class="panel"><h2>Log a study session</h2>
+<form id="sessionForm"><div class="fields"><input name="minutes" type="number" min="1" max="1440" placeholder="Minutes" required><select name="subject_id" id="sessionSubject"><option value="">No subject</option></select></div><input name="note" placeholder="What did you study? (optional)" maxlength="500"><button>Save session</button></form>
+<h2 style="margin-top:20px">Recent activity</h2><div class="list" id="sessions"></div></section>
+</div></div>
+<p class="muted" style="text-align:center;font-size:12px">StudyFlow 0.1.0 · Local-only · MIT License</p>
+</main><div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const $=s=>document.querySelector(s);let state={subjects:[],tasks:[],exams:[],sessions:[]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const subjectOptions=()=>'<option value="">No subject</option>'+state.subjects.map(s=>'<option value="'+s.id+'">'+esc(s.name)+'</option>').join('');
+function toast(msg){const el=$('#toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',2500)}
+async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Error(d.error||'Something went wrong');return d}
+function render(){
+$('#subjectCount').textContent=state.subjects.length;
+$('#pendingCount').textContent=state.tasks.filter(t=>!t.completed).length;
+$('#completedCount').textContent=state.tasks.filter(t=>t.completed).length;
+const mins=state.study_minutes||0;$('#studyTime').textContent=mins>=60?Math.floor(mins/60)+'h '+mins%60+'m':mins+'m';
+['#taskSubject','#examSubject','#sessionSubject'].forEach(id=>$(id).innerHTML=subjectOptions());
+$('#subjects').innerHTML=state.subjects.length?state.subjects.map(s=>'<div class="item"><span class="dot" style="background:'+esc(s.color)+'"></span><div class="item-main item-title">'+esc(s.name)+'</div></div>').join(''):'<div class="empty">Add your first subject to get organised.</div>';
+$('#tasks').innerHTML=state.tasks.length?state.tasks.map(t=>'<div class="item '+(t.completed?'done':'')+'"><input type="checkbox" aria-label="Mark task complete" '+(t.completed?'checked':'')+' onchange="toggleTask('+t.id+',this.checked)" style="width:18px;height:18px"><div class="item-main"><div class="item-title">'+esc(t.title)+'</div><div class="item-meta">'+esc(t.subject_name||'No subject')+(t.due_date?' · Due '+esc(t.due_date):'')+'</div></div><span class="pill '+(t.priority==='high'?'high':'')+'">'+esc(t.priority)+'</span><button class="danger" onclick="removeTask('+t.id+')" aria-label="Delete task">×</button></div>').join(''):'<div class="empty">Nothing here yet. Add a task above.</div>';
+$('#exams').innerHTML=state.exams.length?state.exams.map(e=>{const days=Math.ceil((new Date(e.exam_date+'T00:00:00')-new Date(new Date().toDateString()))/86400000);return '<div class="item"><div class="item-main"><div class="item-title">'+esc(e.title)+'</div><div class="item-meta">'+esc(e.subject_name||'No subject')+' · '+esc(e.exam_date)+'</div></div><span class="exam-date">'+(days<0?'Passed':days===0?'Today':days+' days')+'</span></div>'}).join(''):'<div class="empty">Your exams will appear here.</div>';
+$('#sessions').innerHTML=state.sessions.length?state.sessions.map(s=>'<div class="item"><div class="item-main"><div class="item-title">'+esc(s.subject_name||'Study session')+' · '+s.minutes+' min</div><div class="item-meta">'+esc(s.studied_on)+(s.note?' · '+esc(s.note):'')+'</div></div></div>').join(''):'<div class="empty">Your study sessions will show up here.</div>';
+}
+async function refresh(){state=await api('/api/data');render()}
+async function submitForm(form,path,mapper){const d=Object.fromEntries(new FormData(form));try{await api(path,'POST',mapper?mapper(d):d);form.reset();if(form.id==='subjectForm')form.querySelector('[name=color]').value='#9aa8ff';await refresh();toast('Saved successfully')}catch(e){toast(e.message)}}
+$('#subjectForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/subjects')});
+$('#taskForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/tasks',d=>({...d,subject_id:d.subject_id||null,due_date:d.due_date||null}))});
+$('#examForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/exams',d=>({...d,subject_id:d.subject_id||null}))});
+$('#sessionForm').addEventListener('submit',e=>{e.preventDefault();submitForm(e.target,'/api/sessions',d=>({...d,minutes:Number(d.minutes),subject_id:d.subject_id||null}))});
+async function toggleTask(id,completed){try{await api('/api/tasks/'+id,'PATCH',{completed});await refresh()}catch(e){toast(e.message)}}
+async function removeTask(id){if(!confirm('Delete this task?'))return;try{await api('/api/tasks/'+id,'DELETE');await refresh();toast('Task deleted')}catch(e){toast(e.message)}}
+refresh().catch(e=>toast(e.message+' — is the StudyFlow server running?'));
+</script></body></html>
